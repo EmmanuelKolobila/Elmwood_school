@@ -6,8 +6,16 @@ use App\Models\AcademicYear;
 
 $user = Auth::user();
 $currentTerm = null;
+$pendingVerificationCount = 0;
+$pendingLiveActivityCount = 0;
 try {
     $currentTerm = AcademicYear::getCurrentTerm();
+    $pendingVerificationCount = (int)\App\Helpers\Database::fetchColumn(
+        "SELECT COUNT(*) FROM offline_payment_submissions WHERE status IN ('Pending Verification', 'More Information Requested')"
+    );
+    $pendingLiveActivityCount = (int)\App\Helpers\Database::fetchColumn(
+        "SELECT COUNT(*) FROM school_activity_posts WHERE status = 'PENDING_APPROVAL'"
+    );
 } catch (\Throwable $e) {}
 ?>
 <!DOCTYPE html>
@@ -31,7 +39,7 @@ try {
     <link rel="stylesheet" href="<?= View::asset('css/style.css') ?>">
     <style>
         :root {
-            --sidebar-width: 260px;
+            --sidebar-width: 274px;
         }
 
         body {
@@ -39,15 +47,16 @@ try {
             overflow-x: hidden;
         }
 
-        /* Sidebar Styles */
+        /* Redesigned Executive Sidebar */
         .admin-sidebar {
             width: var(--sidebar-width);
             height: 100vh;
             position: fixed;
             top: 0;
             left: 0;
-            background-color: #ffffff;
-            border-right: 1.5px solid var(--eis-border);
+            background: linear-gradient(180deg, #ffffff 0%, #fcfdf9 100%);
+            border-right: 1px solid var(--eis-border);
+            box-shadow: 4px 0 24px rgba(30, 38, 20, 0.04);
             z-index: 1040;
             display: flex;
             flex-direction: column;
@@ -55,76 +64,204 @@ try {
         }
 
         .sidebar-brand {
-            padding: 1.25rem 1.5rem;
+            padding: 1.05rem 1.25rem;
             display: flex;
             align-items: center;
             gap: 12px;
-            border-bottom: 1px solid var(--eis-border-subtle);
+            background: linear-gradient(135deg, #fafaea 0%, #ffffff 100%);
+            border-bottom: 1px solid var(--eis-border);
+        }
+
+        .sidebar-brand-logo {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: #ffffff;
+            border: 1.5px solid var(--eis-border);
+            padding: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: 0 3px 10px rgba(93, 121, 54, 0.1);
+        }
+
+        .sidebar-brand-logo img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .sidebar-brand-pill {
+            display: inline-block;
+            font-size: 0.63rem;
+            font-weight: 700;
+            letter-spacing: 0.09em;
+            color: var(--eis-primary);
+            background: var(--eis-primary-subtle);
+            padding: 2px 8px;
+            border-radius: 999px;
+            margin-top: 2px;
         }
 
         .sidebar-nav {
-            padding: 1rem 0;
+            padding: 0.75rem 0.65rem 1.5rem;
             overflow-y: auto;
             flex-grow: 1;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(93, 121, 54, 0.25) transparent;
         }
 
-        .nav-section-title {
-            font-size: 0.72rem;
+        .sidebar-nav::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        .sidebar-nav::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .sidebar-nav::-webkit-scrollbar-thumb {
+            background: rgba(93, 121, 54, 0.25);
+            border-radius: 10px;
+        }
+
+        .nav-group {
+            margin-bottom: 0.55rem;
+        }
+
+        .nav-section-btn {
+            width: 100%;
+            background-color: var(--eis-accent-subtle);
+            border: 0;
+            border-left: 3px solid var(--eis-accent);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.7rem;
             text-transform: uppercase;
-            letter-spacing: 0.1em;
-            color: var(--eis-text-muted);
+            letter-spacing: 0.08em;
+            color: #166596;
             font-weight: 700;
-            padding: 0.8rem 1.5rem 0.3rem;
+            padding: 0.48rem 0.75rem;
+            margin-top: 0.25rem;
+            margin-bottom: 0.25rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .nav-section-btn:hover {
+            background-color: #e2f3fd;
+            border-left-color: #5cb8ee;
+            color: #0f4f77;
+        }
+
+        .nav-section-btn .section-caret {
+            font-size: 0.65rem;
+            transition: transform 0.22s ease;
+            color: #166596;
+            opacity: 0.85;
+        }
+
+        .nav-group.collapsed .section-caret {
+            transform: rotate(-90deg);
+        }
+
+        .nav-group.collapsed .nav-group-items {
+            display: none;
         }
 
         .sidebar-link {
+            position: relative;
             display: flex;
             align-items: center;
-            gap: 12px;
-            padding: 0.65rem 1rem;
-            margin: 0.12rem 0.75rem;
-            border-radius: 10px;
+            gap: 10px;
+            padding: 0.5rem 0.7rem;
+            margin: 0.14rem 0;
+            border-radius: 12px;
             color: var(--eis-text);
-            font-size: 0.9rem;
+            font-size: 0.855rem;
             font-weight: 500;
             text-decoration: none;
-            transition: var(--eis-transition);
-            border-left: 3.5px solid transparent;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
-        .sidebar-link i {
-            width: 20px;
-            text-align: center;
-            font-size: 1.02rem;
-            color: var(--eis-text-muted);
-            transition: color 0.25s ease;
+        .sidebar-link .link-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 9px;
+            background-color: #f3f5ec;
+            color: var(--eis-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.88rem;
+            flex-shrink: 0;
+            transition: all 0.2s ease;
+        }
+
+        .sidebar-link .link-label {
+            flex: 1;
+            line-height: 1.25;
         }
 
         .sidebar-link:hover {
             background-color: var(--eis-primary-subtle);
             color: var(--eis-primary);
+            transform: translateX(3px);
         }
 
-        .sidebar-link:hover i {
+        .sidebar-link:hover .link-icon {
+            background-color: #ffffff;
             color: var(--eis-primary);
+            box-shadow: 0 2px 6px rgba(93, 121, 54, 0.12);
         }
 
         .sidebar-link.active {
-            background-color: var(--eis-primary);
-            color: #ffffff;
-            border-left-color: #3a4e1f;
+            background: linear-gradient(135deg, #5d7936 0%, #4a622a 100%);
+            color: #ffffff !important;
             font-weight: 600;
-            box-shadow: 0 4px 12px rgba(93, 121, 54, 0.25);
+            box-shadow: 0 6px 14px rgba(93, 121, 54, 0.28);
+            transform: translateX(0);
+        }
+
+        .sidebar-link.active::before {
+            content: '';
+            position: absolute;
+            left: -4px;
+            top: 8px;
+            bottom: 8px;
+            width: 4px;
+            border-radius: 4px;
+            background-color: var(--eis-accent);
+        }
+
+        .sidebar-link.active .link-icon {
+            background-color: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            box-shadow: none;
         }
 
         .sidebar-link.active:hover {
-            background-color: var(--eis-primary-hover);
+            background: linear-gradient(135deg, #536d2f 0%, #415724 100%);
             color: #ffffff;
         }
 
-        .sidebar-link.active i,
-        .sidebar-link.active:hover i {
-            color: #ffffff;
+        .sidebar-badge-pill {
+            font-size: 0.68rem;
+            padding: 2px 7px;
+            border-radius: 999px;
+            font-weight: 700;
+        }
+
+        .sidebar-link.text-danger .link-icon {
+            background-color: #fdebee;
+            color: #dc2626;
+        }
+
+        .sidebar-link.text-danger:hover {
+            background-color: #fdebee;
+            color: #b91c1c;
         }
 
         /* Top Header */
@@ -185,126 +322,185 @@ try {
     <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
     <!-- 1. Sidebar -->
+    <?php
+        $sidebarGroups = [
+            [
+                'id'    => 'core',
+                'title' => 'Core Management',
+                'items' => [
+                    ['url' => '/admin/dashboard', 'icon' => 'fa-gauge-high',    'label' => 'Dashboard',         'active' => View::isActive('/admin/dashboard')],
+                    ['url' => '/admin/structure', 'icon' => 'fa-sitemap',       'label' => 'School Structure',  'active' => View::isActive('/admin/structure')],
+                    ['url' => '/admin/calendar',  'icon' => 'fa-calendar-days', 'label' => 'Academic Calendar', 'active' => View::isActive('/admin/calendar')],
+                ],
+            ],
+            [
+                'id'    => 'students',
+                'title' => 'Students & Enrolment',
+                'items' => [
+                    ['url' => '/admin/students',         'icon' => 'fa-user-graduate',        'label' => 'Student Directory',       'active' => View::isActive('/admin/students') && !View::isActive('/admin/students/create') && !View::isActive('/admin/students/promote')],
+                    ['url' => '/admin/students/create',  'icon' => 'fa-user-plus',            'label' => 'Register Student',        'active' => View::isActive('/admin/students/create')],
+                    ['url' => '/admin/students/promote', 'icon' => 'fa-arrow-up-right-dots',  'label' => 'Promotions & Transfers',  'active' => View::isActive('/admin/students/promote')],
+                ],
+            ],
+            [
+                'id'    => 'parents',
+                'title' => 'Parents & Guardians',
+                'items' => [
+                    ['url' => '/admin/parents',        'icon' => 'fa-hands-holding-child', 'label' => 'Parent Directory',   'active' => View::isActive('/admin/parents') && !View::isActive('/admin/parents/create')],
+                    ['url' => '/admin/parents/create', 'icon' => 'fa-user-tag',            'label' => 'Add Parent Account', 'active' => View::isActive('/admin/parents/create')],
+                ],
+            ],
+            [
+                'id'    => 'staff',
+                'title' => 'Staff & Educators',
+                'items' => [
+                    ['url' => '/admin/teachers', 'icon' => 'fa-chalkboard-user', 'label' => 'Teachers & Classes',   'active' => View::isActive('/admin/teachers')],
+                    ['url' => '/admin/staff',    'icon' => 'fa-id-badge',        'label' => 'Reception & Security', 'active' => View::isActive('/admin/staff')],
+                ],
+            ],
+            [
+                'id'    => 'academics',
+                'title' => 'Academic Management',
+                'items' => [
+                    ['url' => '/admin/academic/dashboard',            'icon' => 'fa-chart-line',          'label' => 'Academic Dashboard',          'active' => View::isActive('/admin/academic/dashboard')],
+                    ['url' => '/admin/academic/subjects',             'icon' => 'fa-book',                'label' => 'Subjects Management',         'active' => View::isActive('/admin/academic/subjects')],
+                    ['url' => '/admin/academic/class-subjects',       'icon' => 'fa-layer-group',         'label' => 'Class & Subject Assignment',  'active' => View::isActive('/admin/academic/class-subjects')],
+                    ['url' => '/admin/academic/assessments',          'icon' => 'fa-sliders',             'label' => 'Assessment Configuration',    'active' => View::isActive('/admin/academic/assessments')],
+                    ['url' => '/admin/academic/grading',              'icon' => 'fa-award',               'label' => 'Grading System',              'active' => View::isActive('/admin/academic/grading')],
+                    ['url' => '/admin/academic/teachers',             'icon' => 'fa-chalkboard-user',     'label' => 'Teacher & Lead Assignment',   'active' => View::isActive('/admin/academic/teachers')],
+                    ['url' => '/admin/academic/permissions',          'icon' => 'fa-key',                 'label' => 'Result Entry Permissions',    'active' => View::isActive('/admin/academic/permissions')],
+                    ['url' => '/admin/academic/results',              'icon' => 'fa-table-list',          'label' => 'Results Management',          'active' => View::isActive('/admin/academic/results')],
+                    ['url' => '/admin/academic/approvals',            'icon' => 'fa-stamp',               'label' => 'Result Approval & Locks',     'active' => View::isActive('/admin/academic/approvals')],
+                    ['url' => '/admin/academic/report-cards',         'icon' => 'fa-file-invoice',        'label' => 'Report Card Generation',      'active' => View::isActive('/admin/academic/report-cards') || View::isActive('/admin/report-cards')],
+                    ['url' => '/admin/academic/report-card-settings', 'icon' => 'fa-file-pen',            'label' => 'Report Card Template',        'active' => View::isActive('/admin/academic/report-card-settings')],
+                    ['url' => '/admin/academic/reports',              'icon' => 'fa-chart-column',        'label' => 'Academic Performance Reports','active' => View::isActive('/admin/academic/reports')],
+                    ['url' => '/admin/academic/audit-logs',           'icon' => 'fa-clock-rotate-left',   'label' => 'Result History & Audit Logs', 'active' => View::isActive('/admin/academic/audit-logs')],
+                    ['url' => '/admin/attendance',                    'icon' => 'fa-clipboard-user',      'label' => 'School Attendance',           'active' => View::isActive('/admin/attendance')],
+                ],
+            ],
+            [
+                'id'    => 'live_activities',
+                'title' => 'LIVE ACTIVITIES MANAGEMENT',
+                'items' => [
+                    ['url' => '/admin/live-activities/dashboard',           'icon' => 'fa-camera-retro',       'label' => 'Live Activities Dashboard',  'active' => View::isExact('/admin/live-activities') || View::isActive('/admin/live-activities/dashboard')],
+                    ['url' => '/admin/live-activities/posts',               'icon' => 'fa-newspaper',          'label' => 'Activity Posts',             'active' => View::isActive('/admin/live-activities/posts')],
+                    ['url' => '/admin/live-activities/gallery',             'icon' => 'fa-photo-film',         'label' => 'Media Gallery',              'active' => View::isActive('/admin/live-activities/gallery')],
+                    ['url' => '/admin/live-activities/teacher-permissions', 'icon' => 'fa-user-shield',        'label' => 'Teacher Permissions',        'active' => View::isActive('/admin/live-activities/teacher-permissions')],
+                    ['url' => '/admin/live-activities/class-permissions',   'icon' => 'fa-school-circle-check','label' => 'Class Permissions',          'active' => View::isActive('/admin/live-activities/class-permissions')],
+                    ['url' => '/admin/live-activities/consents',            'icon' => 'fa-file-signature',     'label' => 'Parent Consent Management',  'active' => View::isActive('/admin/live-activities/consents')],
+                    ['url' => '/admin/live-activities/approvals',           'icon' => 'fa-check-double',       'label' => 'Pending Approvals',          'active' => View::isActive('/admin/live-activities/approvals'), 'badge' => $pendingLiveActivityCount > 0 ? $pendingLiveActivityCount : null],
+                    ['url' => '/admin/live-activities/published',           'icon' => 'fa-circle-check',       'label' => 'Published Activities',       'active' => View::isActive('/admin/live-activities/published')],
+                    ['url' => '/admin/live-activities/archived',            'icon' => 'fa-box-archive',        'label' => 'Archived Activities',        'active' => View::isActive('/admin/live-activities/archived')],
+                    ['url' => '/admin/live-activities/storage',             'icon' => 'fa-hard-drive',         'label' => 'Media Storage Management',   'active' => View::isActive('/admin/live-activities/storage')],
+                    ['url' => '/admin/live-activities/reports',             'icon' => 'fa-chart-pie',          'label' => 'Activity Reports',           'active' => View::isActive('/admin/live-activities/reports')],
+                    ['url' => '/admin/live-activities/settings',            'icon' => 'fa-sliders',            'label' => 'Settings & Configuration',   'active' => View::isActive('/admin/live-activities/settings')],
+                    ['url' => '/admin/live-activities/audit-logs',          'icon' => 'fa-clipboard-list',     'label' => 'Audit Logs',                 'active' => View::isActive('/admin/live-activities/audit-logs')],
+                ],
+            ],
+            [
+                'id'    => 'finance',
+                'title' => 'Finance & Accounts',
+                'items' => [
+                    ['url' => '/admin/finance',                     'icon' => 'fa-chart-line',          'label' => 'Financial Overview',       'active' => View::isExact('/admin/finance') || View::isActive('/admin/fees')],
+                    ['url' => '/admin/finance/academic-fees',       'icon' => 'fa-graduation-cap',      'label' => 'Academic Fees Management', 'active' => View::isActive('/admin/finance/academic-fees') || (View::isActive('/admin/finance/fees') && ($fee['fee_scope'] ?? '') !== 'Additional')],
+                    ['url' => '/admin/finance/additional-fees',     'icon' => 'fa-layer-group',         'label' => 'Additional Fees',          'active' => View::isActive('/admin/finance/additional-fees') || (View::isActive('/admin/finance/fees') && ($fee['fee_scope'] ?? '') === 'Additional')],
+                    ['url' => '/admin/finance/accounts',            'icon' => 'fa-address-book',        'label' => 'Student Fee Accounts',     'active' => View::isActive('/admin/finance/accounts')],
+                    ['url' => '/admin/finance/transactions',        'icon' => 'fa-money-bill-transfer', 'label' => 'Payments & Transactions',  'active' => View::isActive('/admin/finance/transactions') || View::isActive('/admin/finance/record-payment') || View::isActive('/admin/finance/receipt')],
+                    ['url' => '/admin/finance/verification',        'icon' => 'fa-file-shield',         'label' => 'Payment Verification',     'active' => View::isActive('/admin/finance/verification'), 'badge' => $pendingVerificationCount > 0 ? $pendingVerificationCount : null],
+                    ['url' => '/admin/finance/notices',             'icon' => 'fa-bell-concierge',      'label' => 'Fee Notices & Reminders',  'active' => View::isActive('/admin/finance/notices')],
+                    ['url' => '/admin/finance/instalments',         'icon' => 'fa-calendar-check',      'label' => 'Instalment Management',    'active' => View::isActive('/admin/finance/instalments')],
+                    ['url' => '/admin/finance/income-expenses',     'icon' => 'fa-scale-balanced',      'label' => 'Income & Expenses',        'active' => View::isActive('/admin/finance/income-expenses')],
+                    ['url' => '/admin/finance/reconciliation',      'icon' => 'fa-arrows-rotate',       'label' => 'Payment Reconciliation',   'active' => View::isActive('/admin/finance/reconciliation')],
+                    ['url' => '/admin/finance/refunds-adjustments', 'icon' => 'fa-rotate-left',         'label' => 'Refunds & Adjustments',    'active' => View::isActive('/admin/finance/refunds-adjustments')],
+                    ['url' => '/admin/finance/reports',             'icon' => 'fa-file-excel',          'label' => 'Financial Reports',        'active' => View::isActive('/admin/finance/reports')],
+                    ['url' => '/admin/finance/audit-logs',          'icon' => 'fa-clock-rotate-left',   'label' => 'Financial Audit Trail',    'active' => View::isActive('/admin/finance/audit-logs')],
+                ],
+            ],
+            [
+                'id'    => 'gate',
+                'title' => 'Gate Safety & Drop-offs',
+                'items' => [
+                    ['url' => '/admin/pickup',           'icon' => 'fa-shield-cat',        'label' => 'Pickup Monitor',        'active' => View::isActive('/admin/pickup') && !View::isActive('/admin/pickup/audit') && !View::isActive('/admin/pickup/settings')],
+                    ['url' => '/admin/movement-records', 'icon' => 'fa-clock-rotate-left', 'label' => 'Movement Records',      'active' => View::isActive('/admin/movement-records')],
+                    ['url' => '/security/scanner',       'icon' => 'fa-camera',            'label' => 'Gate Scanner Terminal', 'active' => false, 'blank' => true],
+                    ['url' => '/admin/pickup/audit',     'icon' => 'fa-clipboard-check',   'label' => 'Verification Audit',    'active' => View::isActive('/admin/pickup/audit')],
+                    ['url' => '/admin/pickup/settings',  'icon' => 'fa-map-location-dot',  'label' => 'Campus GPS & Geofence', 'active' => View::isActive('/admin/pickup/settings')],
+                ],
+            ],
+            [
+                'id'    => 'comm',
+                'title' => 'Communication & Notices',
+                'items' => [
+                    ['url' => '/admin/communication/messages',      'icon' => 'fa-paper-plane', 'label' => 'Bulk Messaging',    'active' => View::isActive('/admin/communication/messages')],
+                    ['url' => '/admin/communication/announcements', 'icon' => 'fa-bullhorn',    'label' => 'Notice Board',      'active' => View::isActive('/admin/communication/announcements')],
+                    ['url' => '/admin/communication/inquiries',     'icon' => 'fa-inbox',       'label' => 'Website Inquiries', 'active' => View::isActive('/admin/communication/inquiries')],
+                ],
+            ],
+            [
+                'id'    => 'cms',
+                'title' => 'Website CMS & Media',
+                'items' => [
+                    ['url' => '/admin/cms/pages',      'icon' => 'fa-pen-to-square', 'label' => 'Page Content Editor',  'active' => View::isActive('/admin/cms/pages')],
+                    ['url' => '/admin/cms/events',     'icon' => 'fa-calendar-days', 'label' => 'School Calendar',      'active' => View::isActive('/admin/cms/events')],
+                    ['url' => '/admin/cms/activities', 'icon' => 'fa-images',        'label' => 'Activities & Gallery', 'active' => View::isActive('/admin/cms/activities')],
+                ],
+            ],
+            [
+                'id'    => 'system',
+                'title' => 'System & Portals',
+                'items' => [
+                    ['url' => '/',       'icon' => 'fa-arrow-up-right-from-square', 'label' => 'Public Website', 'active' => false, 'blank' => true],
+                    ['url' => '/logout', 'icon' => 'fa-right-from-bracket',         'label' => 'Sign Out',       'active' => false, 'danger' => true],
+                ],
+            ],
+        ];
+    ?>
     <aside class="admin-sidebar" id="adminSidebar">
         <!-- Brand -->
         <a href="<?= View::url('/admin/dashboard') ?>" class="sidebar-brand text-decoration-none">
-            <div  style="background: transparent; idth: 130px; height: 65px; display: flex; align-items: center; justify-content: center; overflow: hidden;">
-                     <img src="../images/logo_polished.png" alt="School Logo" style="idth: 80%; height: 100%; object-fit: contain;">
-                </div>
+            <div class="sidebar-brand-logo">
+                <img src="<?= View::url('/images/logo_polished.png') ?>" alt="Elmwood School Crest">
+            </div>
             <div>
-                <h5 class="brand-title mb-0" style="font-size: 1.05rem;">ELMWOOD</h5>
-                <span class="brand-subtitle" style="font-size: 0.68rem;">ADMINISTRATION</span>
+                <h5 class="brand-title mb-0" style="font-size: 1.05rem; letter-spacing: 0.03em; color: var(--eis-text);">ELMWOOD</h5>
+                <span class="sidebar-brand-pill">ADMINISTRATION</span>
             </div>
         </a>
 
         <!-- Navigation Menu -->
-        <div class="sidebar-nav">
-            <div class="nav-section-title">Core Management</div>
-            <a href="<?= View::url('/admin/dashboard') ?>" class="sidebar-link <?= View::isActive('/admin/dashboard') ? 'active' : '' ?>">
-                <i class="fa-solid fa-gauge-high"></i> Dashboard
-            </a>
-            <a href="<?= View::url('/admin/structure') ?>" class="sidebar-link <?= View::isActive('/admin/structure') ? 'active' : '' ?>">
-                <i class="fa-solid fa-sitemap"></i> School Structure
-            </a>
-            <a href="<?= View::url('/admin/calendar') ?>" class="sidebar-link <?= View::isActive('/admin/calendar') ? 'active' : '' ?>">
-                <i class="fa-solid fa-calendar-days"></i> Academic Calendar
-            </a>
-
-            <div class="nav-section-title">Students &amp; Enrolment</div>
-            <a href="<?= View::url('/admin/students') ?>" class="sidebar-link <?= (View::isActive('/admin/students') && !View::isActive('/admin/students/create') && !View::isActive('/admin/students/promote')) ? 'active' : '' ?>">
-                <i class="fa-solid fa-user-graduate"></i> Student Directory
-            </a>
-            <a href="<?= View::url('/admin/students/create') ?>" class="sidebar-link <?= View::isActive('/admin/students/create') ? 'active' : '' ?>">
-                <i class="fa-solid fa-user-plus"></i> Register Student
-            </a>
-            <a href="<?= View::url('/admin/students/promote') ?>" class="sidebar-link <?= View::isActive('/admin/students/promote') ? 'active' : '' ?>">
-                <i class="fa-solid fa-arrow-up-right-dots"></i> Promotions &amp; Transfers
-            </a>
-
-            <div class="nav-section-title">Parents &amp; Guardians</div>
-            <a href="<?= View::url('/admin/parents') ?>" class="sidebar-link <?= (View::isActive('/admin/parents') && !View::isActive('/admin/parents/create')) ? 'active' : '' ?>">
-                <i class="fa-solid fa-hands-holding-child"></i> Parent Directory
-            </a>
-            <a href="<?= View::url('/admin/parents/create') ?>" class="sidebar-link <?= View::isActive('/admin/parents/create') ? 'active' : '' ?>">
-                <i class="fa-solid fa-user-tag"></i> Add Parent Account
-            </a>
-
-            <div class="nav-section-title">Staff &amp; Educators</div>
-            <a href="<?= View::url('/admin/teachers') ?>" class="sidebar-link <?= View::isActive('/admin/teachers') ? 'active' : '' ?>">
-                <i class="fa-solid fa-chalkboard-user"></i> Teachers &amp; Classes
-            </a>
-            <a href="<?= View::url('/admin/staff') ?>" class="sidebar-link <?= View::isActive('/admin/staff') ? 'active' : '' ?>">
-                <i class="fa-solid fa-id-badge"></i> Reception &amp; Security
-            </a>
-
-            <div class="nav-section-title">Academic &amp; Attendance</div>
-            <a href="<?= View::url('/admin/attendance') ?>" class="sidebar-link <?= View::isActive('/admin/attendance') ? 'active' : '' ?>">
-                <i class="fa-solid fa-clipboard-user"></i> School Attendance
-            </a>
-            <a href="<?= View::url('/admin/report-cards') ?>" class="sidebar-link <?= View::isActive('/admin/report-cards') ? 'active' : '' ?>">
-                <i class="fa-solid fa-file-invoice"></i> Report Card Review
-            </a>
-
-            <div class="nav-section-title">Fee &amp; Accounts</div>
-            <a href="<?= View::url('/admin/fees') ?>" class="sidebar-link <?= (View::isActive('/admin/fees') && !View::isActive('/admin/fees/record-payment') && !View::isActive('/admin/fees/notices') && !View::isActive('/admin/fees/structures')) ? 'active' : '' ?>">
-                <i class="fa-solid fa-receipt"></i> Fee Dashboard
-            </a>
-            <a href="<?= View::url('/admin/fees/record-payment') ?>" class="sidebar-link <?= View::isActive('/admin/fees/record-payment') ? 'active' : '' ?>">
-                <i class="fa-solid fa-hand-holding-dollar"></i> Record Payment
-            </a>
-            <a href="<?= View::url('/admin/fees/notices') ?>" class="sidebar-link <?= View::isActive('/admin/fees/notices') ? 'active' : '' ?>">
-                <i class="fa-solid fa-file-invoice-dollar"></i> Term Invoices / Notices
-            </a>
-            <a href="<?= View::url('/admin/fees/structures') ?>" class="sidebar-link <?= View::isActive('/admin/fees/structures') ? 'active' : '' ?>">
-                <i class="fa-solid fa-tags"></i> Fee Tariffs Catalog
-            </a>
-
-            <div class="nav-section-title">Gate Safety &amp; Drop-offs</div>
-            <a href="<?= View::url('/admin/pickup') ?>" class="sidebar-link <?= (View::isActive('/admin/pickup') && !View::isActive('/admin/pickup/audit') && !View::isActive('/admin/pickup/settings')) ? 'active' : '' ?>">
-                <i class="fa-solid fa-shield-cat"></i> Pickup Monitor
-            </a>
-            <a href="<?= View::url('/admin/movement-records') ?>" class="sidebar-link <?= View::isActive('/admin/movement-records') ? 'active' : '' ?>">
-                <i class="fa-solid fa-clock-rotate-left"></i> Movement Records
-            </a>
-            <a href="<?= View::url('/security/scanner') ?>" class="sidebar-link" target="_blank">
-                <i class="fa-solid fa-camera"></i> Gate Scanner Terminal
-            </a>
-            <a href="<?= View::url('/admin/pickup/audit') ?>" class="sidebar-link <?= View::isActive('/admin/pickup/audit') ? 'active' : '' ?>">
-                <i class="fa-solid fa-clipboard-check"></i> Verification Audit
-            </a>
-            <a href="<?= View::url('/admin/pickup/settings') ?>" class="sidebar-link <?= View::isActive('/admin/pickup/settings') ? 'active' : '' ?>">
-                <i class="fa-solid fa-map-location-dot"></i> Campus GPS &amp; Geofence
-            </a>
-
-            <div class="nav-section-title">Communication &amp; Notices</div>
-            <a href="<?= View::url('/admin/communication/messages') ?>" class="sidebar-link <?= View::isActive('/admin/communication/messages') ? 'active' : '' ?>">
-                <i class="fa-solid fa-paper-plane"></i> Bulk Messaging
-            </a>
-            <a href="<?= View::url('/admin/communication/announcements') ?>" class="sidebar-link <?= View::isActive('/admin/communication/announcements') ? 'active' : '' ?>">
-                <i class="fa-solid fa-bullhorn"></i> Notice Board
-            </a>
-            <a href="<?= View::url('/admin/communication/inquiries') ?>" class="sidebar-link <?= View::isActive('/admin/communication/inquiries') ? 'active' : '' ?>">
-                <i class="fa-solid fa-inbox"></i> Website Inquiries
-            </a>
-
-            <div class="nav-section-title">Website CMS &amp; Media</div>
-            <a href="<?= View::url('/admin/cms/pages') ?>" class="sidebar-link <?= View::isActive('/admin/cms/pages') ? 'active' : '' ?>">
-                <i class="fa-solid fa-pen-to-square"></i> Page Content Editor
-            </a>
-            <a href="<?= View::url('/admin/cms/events') ?>" class="sidebar-link <?= View::isActive('/admin/cms/events') ? 'active' : '' ?>">
-                <i class="fa-solid fa-calendar-days"></i> School Calendar
-            </a>
-            <a href="<?= View::url('/admin/cms/activities') ?>" class="sidebar-link <?= View::isActive('/admin/cms/activities') ? 'active' : '' ?>">
-                <i class="fa-solid fa-images"></i> Activities &amp; Gallery
-            </a>
-
-            <div class="nav-section-title">System &amp; Portals</div>
-            <a href="<?= View::url('/') ?>" class="sidebar-link" target="_blank">
-                <i class="fa-solid fa-arrow-up-right-from-square"></i> Public Website
-            </a>
-            <a href="<?= View::url('/logout') ?>" class="sidebar-link text-danger">
-                <i class="fa-solid fa-right-from-bracket text-danger"></i> Sign Out
-            </a>
+        <div class="sidebar-nav" id="adminSidebarNav">
+            <?php foreach ($sidebarGroups as $group): ?>
+                <?php
+                    $hasActive = false;
+                    foreach ($group['items'] as $it) {
+                        if (!empty($it['active'])) {
+                            $hasActive = true;
+                            break;
+                        }
+                    }
+                ?>
+                <div class="nav-group" data-group-id="<?= View::e($group['id']) ?>" data-has-active="<?= $hasActive ? '1' : '0' ?>">
+                    <button type="button" class="nav-section-btn" aria-expanded="true">
+                        <span><?= View::e($group['title']) ?></span>
+                        <i class="fa-solid fa-chevron-down section-caret"></i>
+                    </button>
+                    <div class="nav-group-items">
+                        <?php foreach ($group['items'] as $item): ?>
+                            <a href="<?= View::url($item['url']) ?>"
+                               <?= !empty($item['blank']) ? 'target="_blank"' : '' ?>
+                               class="sidebar-link <?= !empty($item['active']) ? 'active' : '' ?> <?= !empty($item['danger']) ? 'text-danger' : '' ?>">
+                                <span class="link-icon"><i class="fa-solid <?= View::e($item['icon']) ?>"></i></span>
+                                <span class="link-label"><?= View::e($item['label']) ?></span>
+                                <?php if (!empty($item['badge'])): ?>
+                                    <span class="sidebar-badge-pill <?= !empty($item['active']) ? 'bg-white text-dark' : 'bg-danger text-white' ?>">
+                                        <?= (int)$item['badge'] ?>
+                                    </span>
+                                <?php endif; ?>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            <?php endforeach; ?>
         </div>
     </aside>
 
@@ -412,17 +608,67 @@ try {
             });
         }
 
-        // Keep selected sidebar item visibly highlighted & scrolled into view
+        // Keep selected sidebar item visibly highlighted, remember scroll position & collapsed groups
         (function() {
+            const navContainer = document.getElementById('adminSidebarNav');
             const navLinks = document.querySelectorAll('.admin-sidebar .sidebar-link:not([target="_blank"])');
-            const activeLink = document.querySelector('.admin-sidebar .sidebar-link.active');
-            if (activeLink) {
-                activeLink.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+            const groups = document.querySelectorAll('.admin-sidebar .nav-group');
+            const SCROLL_KEY = 'eis_admin_sidebar_scroll';
+            const COLLAPSED_KEY = 'eis_admin_sidebar_collapsed';
+
+            let collapsedMap = {};
+            try {
+                collapsedMap = JSON.parse(sessionStorage.getItem(COLLAPSED_KEY) || '{}') || {};
+            } catch (e) {}
+
+            groups.forEach(function(group) {
+                const gid = group.getAttribute('data-group-id');
+                const hasActive = group.getAttribute('data-has-active') === '1';
+                const btn = group.querySelector('.nav-section-btn');
+
+                // Always keep the group containing the active page open
+                if (!hasActive && gid && collapsedMap[gid]) {
+                    group.classList.add('collapsed');
+                    if (btn) btn.setAttribute('aria-expanded', 'false');
+                }
+
+                if (btn) {
+                    btn.addEventListener('click', function() {
+                        const isCollapsed = group.classList.toggle('collapsed');
+                        btn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+                        if (gid) {
+                            collapsedMap[gid] = isCollapsed;
+                            try { sessionStorage.setItem(COLLAPSED_KEY, JSON.stringify(collapsedMap)); } catch (e) {}
+                        }
+                    });
+                }
+            });
+
+            if (navContainer) {
+                try {
+                    const savedScroll = sessionStorage.getItem(SCROLL_KEY);
+                    if (savedScroll !== null) {
+                        navContainer.scrollTop = parseInt(savedScroll, 10) || 0;
+                    }
+                } catch (e) {}
             }
+
+            const activeLink = document.querySelector('.admin-sidebar .sidebar-link.active');
+            if (activeLink && navContainer) {
+                const cRect = navContainer.getBoundingClientRect();
+                const aRect = activeLink.getBoundingClientRect();
+                if (aRect.top < cRect.top || aRect.bottom > cRect.bottom) {
+                    activeLink.scrollIntoView({ block: 'center', behavior: 'auto' });
+                }
+            }
+
             navLinks.forEach(function(link) {
                 link.addEventListener('click', function() {
                     navLinks.forEach(function(item) { item.classList.remove('active'); });
                     link.classList.add('active');
+                    if (navContainer) {
+                        try { sessionStorage.setItem(SCROLL_KEY, String(navContainer.scrollTop)); } catch (e) {}
+                    }
                 });
             });
         })();

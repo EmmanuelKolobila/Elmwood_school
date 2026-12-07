@@ -168,6 +168,8 @@ try {
 
         .bottom-nav-item {
             flex: 1;
+            min-width: 0;
+            padding: 0 2px;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -175,14 +177,22 @@ try {
             height: 100%;
             color: var(--eis-text-muted);
             text-decoration: none;
-            font-size: 0.7rem;
+            font-size: clamp(0.58rem, 2.4vw, 0.72rem);
             font-weight: 500;
             transition: color 0.2s ease;
-            gap: 3px;
+            gap: 2px;
+        }
+
+        .bottom-nav-item span {
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            display: block;
         }
 
         .bottom-nav-item i {
-            font-size: 1.15rem;
+            font-size: clamp(1rem, 4.2vw, 1.15rem);
             transition: transform 0.2s ease;
         }
 
@@ -259,11 +269,11 @@ try {
                 <a href="<?= View::url('/parent/academics/results') ?>" class="desktop-nav-link <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/results') ? 'active' : '' ?>">
                     <i class="fa-solid fa-square-poll-vertical me-1"></i> Results
                 </a>
-                <a href="<?= View::url('/parent/academics/report-card') ?>" class="desktop-nav-link <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/report-card') ? 'active' : '' ?>">
-                    <i class="fa-solid fa-file-invoice me-1"></i> Report Cards
+                <a href="<?= View::url('/parent/academic-reports') ?>" class="desktop-nav-link <?= (str_contains($_SERVER['REQUEST_URI'] ?? '', '/report-card') || str_contains($_SERVER['REQUEST_URI'] ?? '', '/academic-reports')) ? 'active' : '' ?>">
+                    <i class="fa-solid fa-file-invoice me-1"></i> Academic Reports
                 </a>
-                <a href="<?= View::url('/parent/fees') ?>" class="desktop-nav-link <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/fees') ? 'active' : '' ?>">
-                    <i class="fa-solid fa-receipt me-1"></i> Fees
+                <a href="<?= View::url('/parent/fees') ?>" class="desktop-nav-link <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/parent/fees') ? 'active' : '' ?>">
+                    <i class="fa-solid fa-wallet me-1"></i> Fees &amp; Payments
                 </a>
                 <a href="<?= View::url('/parent/pickup') ?>" class="desktop-nav-link <?= (str_contains($_SERVER['REQUEST_URI'] ?? '', '/parent/pickup') && !str_contains($_SERVER['REQUEST_URI'] ?? '', 'movement-history')) ? 'active' : '' ?>">
                     <i class="fa-solid fa-qrcode me-1"></i> Pickup &amp; QR
@@ -273,6 +283,9 @@ try {
                 </a>
                 <a href="<?= View::url('/parent/academics/learning') ?>" class="desktop-nav-link <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/learning') ? 'active' : '' ?>">
                     <i class="fa-solid fa-book-open-reader me-1"></i> Learning
+                </a>
+                <a href="<?= View::url('/parent/live-activities') ?>" class="desktop-nav-link <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/parent/live-activities') ? 'active' : '' ?>">
+                    <i class="fa-solid fa-camera-retro me-1"></i> Live Activities
                 </a>
             </nav>
 
@@ -384,13 +397,17 @@ try {
             <i class="fa-solid fa-square-poll-vertical"></i>
             <span>Results</span>
         </a>
-        <a href="<?= View::url('/parent/academics/report-card') ?>" class="bottom-nav-item <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/report-card') ? 'active' : '' ?>">
+        <a href="<?= View::url('/parent/academic-reports') ?>" class="bottom-nav-item <?= (str_contains($_SERVER['REQUEST_URI'] ?? '', '/report-card') || str_contains($_SERVER['REQUEST_URI'] ?? '', '/academic-reports')) ? 'active' : '' ?>">
             <i class="fa-solid fa-file-invoice"></i>
             <span>Reports</span>
         </a>
-        <a href="<?= View::url('/parent/fees') ?>" class="bottom-nav-item <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/fees') ? 'active' : '' ?>">
-            <i class="fa-solid fa-receipt"></i>
+        <a href="<?= View::url('/parent/fees') ?>" class="bottom-nav-item <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/parent/fees') ? 'active' : '' ?>">
+            <i class="fa-solid fa-wallet"></i>
             <span>Fees</span>
+        </a>
+        <a href="<?= View::url('/parent/live-activities') ?>" class="bottom-nav-item <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/live-activities') ? 'active' : '' ?>">
+            <i class="fa-solid fa-camera-retro"></i>
+            <span>Live Feed</span>
         </a>
         <a href="<?= View::url('/parent/pickup') ?>" class="bottom-nav-item <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/pickup') ? 'active' : '' ?>">
             <i class="fa-solid fa-qrcode"></i>

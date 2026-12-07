@@ -59,27 +59,46 @@ a:hover {
 }
 
 /* Brand Button Styles */
-.btn-primary-green {
+.btn-primary-green,
+.btn-primary-eis {
   background-color: var(--eis-primary);
   border-color: var(--eis-primary);
   color: #ffffff !important;
   font-weight: 500;
+  text-align: center;
   border-radius: var(--eis-radius-sm);
   padding: 0.625rem 1.35rem;
   transition: var(--eis-transition);
   box-shadow: 0 3px 10px rgba(93, 121, 54, 0.22);
 }
 
+.btn-primary-green.btn-sm,
+.btn-primary-eis.btn-sm,
+.btn-outline-green.btn-sm {
+  padding: 0.35rem 0.85rem;
+}
+
 .btn-primary-green:hover,
-.btn-primary-green:focus {
-  background-color: var(--eis-primary-hover);
-  border-color: var(--eis-primary-hover);
+.btn-primary-green:focus,
+.btn-primary-green:active,
+.btn-primary-green.active,
+.btn-primary-eis:hover,
+.btn-primary-eis:focus,
+.btn-primary-eis:active,
+.btn-primary-eis.active {
+  background-color: var(--eis-primary-hover) !important;
+  border-color: var(--eis-primary-hover) !important;
   color: #ffffff !important;
   transform: translateY(-2px);
   box-shadow: 0 6px 16px rgba(93, 121, 54, 0.32);
 }
 
-.btn-primary-green:active {
+.btn-primary-green:active,
+.btn-primary-green.active,
+.btn-primary-eis:active,
+.btn-primary-eis.active {
+  background-color: var(--eis-primary) !important;
+  border-color: var(--eis-primary) !important;
   transform: translateY(0);
 }
 
@@ -88,14 +107,18 @@ a:hover {
   border: 2px solid var(--eis-primary);
   color: var(--eis-primary) !important;
   font-weight: 500;
+  text-align: center;
   border-radius: var(--eis-radius-sm);
   padding: 0.55rem 1.25rem;
   transition: var(--eis-transition);
 }
 
 .btn-outline-green:hover,
-.btn-outline-green:focus {
-  background-color: var(--eis-primary);
+.btn-outline-green:focus,
+.btn-outline-green:active,
+.btn-outline-green.active {
+  background-color: var(--eis-primary) !important;
+  border-color: var(--eis-primary) !important;
   color: #ffffff !important;
   transform: translateY(-2px);
   box-shadow: 0 5px 15px rgba(93, 121, 54, 0.2);

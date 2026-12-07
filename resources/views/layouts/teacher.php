@@ -226,6 +226,10 @@ $canLearning = Teacher::canAccessFeature($teacherRoleKey, 'learning');
                 <i class="fa-solid fa-bullhorn"></i>
                 <span>Notices &amp; Circulars</span>
             </a>
+            <a href="<?= View::url('/teacher/live-activities') ?>" class="sidebar-link <?= (str_contains($_SERVER['REQUEST_URI'] ?? '', '/teacher/live-activities')) ? 'active' : '' ?>">
+                <i class="fa-solid fa-camera-retro"></i>
+                <span>Live School Activities</span>
+            </a>
 
             <div class="nav-section-title">Classroom &amp; Gate Safety</div>
             <a href="<?= View::url('/teacher/attendance') ?>" class="sidebar-link <?= (str_contains($_SERVER['REQUEST_URI'] ?? '', '/teacher/attendance')) ? 'active' : '' ?>">
@@ -237,26 +241,38 @@ $canLearning = Teacher::canAccessFeature($teacherRoleKey, 'learning');
                 <span>Pickup &amp; Drop-off</span>
             </a>
 
-            <?php if ($canAcademic || $canExams || $canReports): ?>
-                <div class="nav-section-title">Academics &amp; Records</div>
-                <?php if ($canAcademic): ?>
-                    <a href="<?= View::url('/teacher/students') ?>" class="sidebar-link <?= (str_contains($_SERVER['REQUEST_URI'] ?? '', '/teacher/students')) ? 'active' : '' ?>">
-                        <i class="fa-solid fa-user-graduate"></i>
-                        <span>Student Academic Records</span>
-                    </a>
-                <?php endif; ?>
-                <?php if ($canExams): ?>
-                    <a href="<?= View::url('/teacher/assessments') ?>" class="sidebar-link <?= (str_contains($_SERVER['REQUEST_URI'] ?? '', '/teacher/assessments')) ? 'active' : '' ?>">
-                        <i class="fa-solid fa-square-poll-vertical"></i>
-                        <span>Assessments &amp; Exams</span>
-                    </a>
-                <?php endif; ?>
-                <?php if ($canReports): ?>
-                    <a href="<?= View::url('/teacher/report-cards') ?>" class="sidebar-link <?= (str_contains($_SERVER['REQUEST_URI'] ?? '', '/teacher/report-cards')) ? 'active' : '' ?>">
-                        <i class="fa-solid fa-file-invoice"></i>
-                        <span>Term Report Cards</span>
-                    </a>
-                <?php endif; ?>
+            <div class="nav-section-title">Academics &amp; Results</div>
+            <?php if ($canAcademic): ?>
+                <a href="<?= View::url('/teacher/students') ?>" class="sidebar-link <?= (str_contains($_SERVER['REQUEST_URI'] ?? '', '/teacher/students')) ? 'active' : '' ?>">
+                    <i class="fa-solid fa-user-graduate"></i>
+                    <span>Student Academic Records</span>
+                </a>
+            <?php endif; ?>
+            <a href="<?= View::url('/teacher/results') ?>" class="sidebar-link <?= (str_contains($_SERVER['REQUEST_URI'] ?? '', '/teacher/results')) ? 'active' : '' ?>">
+                <i class="fa-solid fa-table-cells"></i>
+                <span>Result Entry &amp; Import</span>
+            </a>
+            <?php if (in_array($teacherRoleKey, ['lead_teacher', 'principal', 'primary_coordinator', 'eyfs_head'], true)): ?>
+                <a href="<?= View::url('/teacher/lead-permissions') ?>" class="sidebar-link <?= (str_contains($_SERVER['REQUEST_URI'] ?? '', '/teacher/lead-permissions')) ? 'active' : '' ?>">
+                    <i class="fa-solid fa-key"></i>
+                    <span>Assistant Permissions</span>
+                </a>
+                <a href="<?= View::url('/teacher/comments') ?>" class="sidebar-link <?= (str_contains($_SERVER['REQUEST_URI'] ?? '', '/teacher/comments')) ? 'active' : '' ?>">
+                    <i class="fa-solid fa-comment-dots"></i>
+                    <span>Student Comments</span>
+                </a>
+            <?php endif; ?>
+            <?php if ($canExams): ?>
+                <a href="<?= View::url('/teacher/assessments') ?>" class="sidebar-link <?= (str_contains($_SERVER['REQUEST_URI'] ?? '', '/teacher/assessments')) ? 'active' : '' ?>">
+                    <i class="fa-solid fa-square-poll-vertical"></i>
+                    <span>Assessments &amp; Exams</span>
+                </a>
+            <?php endif; ?>
+            <?php if ($canReports): ?>
+                <a href="<?= View::url('/teacher/report-cards') ?>" class="sidebar-link <?= (str_contains($_SERVER['REQUEST_URI'] ?? '', '/teacher/report-cards')) ? 'active' : '' ?>">
+                    <i class="fa-solid fa-file-invoice"></i>
+                    <span>Term Report Cards</span>
+                </a>
             <?php endif; ?>
 
             <?php if ($canLearning): ?>

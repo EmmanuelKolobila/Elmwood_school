@@ -14,6 +14,7 @@ use Throwable;
 class Router
 {
     private static array $routes = [];
+    private static array $csrfExemptPatterns = [];
 
     /**
      * Register a GET route
@@ -28,6 +29,16 @@ class Router
      */
     public static function post(string $pattern, array|callable $handler, array $middleware = []): void
     {
+        self::addRoute('POST', $pattern, $handler, $middleware);
+    }
+
+    /**
+     * Register a webhook POST route (exempt from session CSRF; verified by cryptographic signature)
+     */
+    public static function postWebhook(string $pattern, array|callable $handler, array $middleware = []): void
+    {
+        $normalized = '/' . trim($pattern, '/');
+        self::$csrfExemptPatterns[] = $normalized;
         self::addRoute('POST', $pattern, $handler, $middleware);
     }
 
@@ -84,8 +95,8 @@ class Router
 
         $path = '/' . trim($path, '/');
 
-        // Automatic CSRF protection for all POST requests
-        if ($requestMethod === 'POST') {
+        // Automatic CSRF protection for all POST requests (except cryptographic webhook endpoints)
+        if ($requestMethod === 'POST' && !in_array($path, self::$csrfExemptPatterns, true)) {
             $csrfToken = $_POST['csrf_token'] ?? null;
 
             // Check server header

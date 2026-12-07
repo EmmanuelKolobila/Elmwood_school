@@ -242,8 +242,24 @@ class ReportCardController
             return;
         }
 
-        ReportCard::publish($rcId, true);
+        ReportCard::publish($rcId, (int)$user['id']);
         Session::setFlash('success', 'Report card published to the Parent Portal.');
         Router::redirect(View::url('/teacher/report-cards?class_id=' . (int)$rc['class_id']));
+    }
+
+    /**
+     * Download A4 PDF for a report card
+     */
+    public function downloadPdf(string $id): void
+    {
+        $this->authorizeReportCards();
+        $rc = ReportCard::find((int)$id);
+        if (!$rc) {
+            Session::setFlash('danger', 'Report card not found.');
+            Router::redirect(View::url('/teacher/report-cards'));
+            return;
+        }
+        $fname = 'Elmwood_Report_' . preg_replace('/[^A-Za-z0-9_-]/', '_', $rc['student_code'] . '_' . $rc['term_name']) . '.pdf';
+        \App\Helpers\AcademicPdfGenerator::streamReportCardsPdf([$rc], $fname);
     }
 }

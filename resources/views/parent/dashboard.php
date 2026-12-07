@@ -1,7 +1,12 @@
 <?php
+use App\Helpers\Money;
 use App\Helpers\View;
 
 $rate = (float)($attendanceSummary['percentage'] ?? 100);
+$feeTotalDue = (float)($feeSummary['total_due'] ?? 0);
+$feeTotalPaid = (float)($feeSummary['total_confirmed_paid'] ?? 0);
+$feeBalance = (float)($feeSummary['outstanding_balance'] ?? 0);
+$feePct = $feeTotalDue > 0 ? min(100, round(($feeTotalPaid / $feeTotalDue) * 100, 1)) : 100;
 ?>
 <style>
 /* Responsive Mobile-Friendly Dashboard Styles */
@@ -71,6 +76,18 @@ $rate = (float)($attendanceSummary['percentage'] ?? 100);
         font-size: 0.88rem;
         padding: 0.55rem 1rem;
     }
+}
+.fee-stat-box {
+    min-width: 0;
+    word-break: break-word;
+}
+.fee-stat-amount {
+    font-size: clamp(0.88rem, 3.6vw, 1.15rem);
+    line-height: 1.25;
+}
+.fee-stat-label {
+    font-size: clamp(0.62rem, 2.3vw, 0.75rem);
+    letter-spacing: 0.03em;
 }
 </style>
 
@@ -1452,6 +1469,117 @@ $rate = (float)($attendanceSummary['percentage'] ?? 100);
     updateSchoolSchedule();
 })();
 </script>
+
+<!-- ======================================================= -->
+<!-- FEES & PAYMENTS SUMMARY SECTION (Mobile-First Card)     -->
+<!-- ======================================================= -->
+<div class="card border-0 shadow-sm rounded-4 bg-white mb-3 mb-md-4 overflow-hidden">
+    <div class="card-header bg-white border-0 py-3 px-3 px-md-4">
+        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2">
+            <div>
+                <div class="d-flex align-items-center flex-wrap gap-2">
+                    <h5 class="fw-bold mb-0 fs-6 fs-md-5" style="color: var(--eis-primary);">
+                        <i class="fa-solid fa-wallet me-2"></i>Fees &amp; Payments
+                    </h5>
+                    <span class="badge bg-light text-muted border small">
+                        <?= $currentTerm ? View::e($currentTerm['name']) : 'Current Term' ?>
+                    </span>
+                </div>
+                <small class="text-muted d-block mt-1">
+                    Account summary for <strong><?= View::e($activeChild['first_name'] . ' ' . $activeChild['last_name']) ?></strong>
+                </small>
+            </div>
+            <div class="d-flex align-items-center flex-wrap gap-1">
+                <?php View::component('finance_status_badge', ['status' => $feeSummary['payment_status'] ?? 'Not Paid']); ?>
+                <?php if (!empty($feeSummary['has_overdue']) && $feeBalance > 0): ?>
+                    <span class="badge bg-danger rounded-pill">Overdue</span>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+
+    <div class="card-body p-3 p-md-4 pt-1">
+        <!-- Payment Progress Bar -->
+        <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center small mb-1">
+                <span class="text-muted fw-semibold">Fee Settlement Progress</span>
+                <span class="fw-bold" style="color: var(--eis-primary);"><?= $feePct ?>% Paid</span>
+            </div>
+            <div class="progress rounded-pill" style="height: 9px;">
+                <div class="progress-bar" role="progressbar" style="width: <?= $feePct ?>%; background-color: var(--eis-primary);"></div>
+            </div>
+        </div>
+
+        <!-- Responsive Financial Totals (Fits 320px phones up to Desktop) -->
+        <div class="row g-2 g-md-3 text-center mb-3">
+            <div class="col-6 col-sm-4">
+                <div class="p-2 p-sm-3 rounded-3 bg-light border h-100 fee-stat-box">
+                    <span class="text-muted d-block fw-semibold text-uppercase fee-stat-label">Total Assigned</span>
+                    <div class="fw-bold text-dark mt-1 fee-stat-amount"><?= Money::format($feeTotalDue) ?></div>
+                </div>
+            </div>
+            <div class="col-6 col-sm-4">
+                <div class="p-2 p-sm-3 rounded-3 bg-success-subtle border border-success-subtle h-100 fee-stat-box">
+                    <span class="text-success d-block fw-semibold text-uppercase fee-stat-label">Amount Paid</span>
+                    <div class="fw-bold text-success mt-1 fee-stat-amount"><?= Money::format($feeTotalPaid) ?></div>
+                </div>
+            </div>
+            <div class="col-12 col-sm-4">
+                <div class="p-2 p-sm-3 rounded-3 border h-100 fee-stat-box <?= $feeBalance > 0 ? 'bg-danger-subtle border-danger-subtle' : 'bg-light' ?>">
+                    <span class="<?= $feeBalance > 0 ? 'text-danger' : 'text-muted' ?> d-block fw-semibold text-uppercase fee-stat-label">Outstanding Balance</span>
+                    <div class="fw-bold mt-1 fee-stat-amount <?= $feeBalance > 0 ? 'text-danger' : 'text-success' ?>"><?= Money::format($feeBalance) ?></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Unpaid Fees Preview (if any) -->
+        <?php if (!empty($unpaidFees)): ?>
+            <div class="rounded-3 border bg-light p-2 p-sm-3 mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <small class="fw-bold text-uppercase text-muted" style="font-size: 0.7rem; letter-spacing: 0.04em;">
+                        Pending Fee Items (<?= (int)($unpaidFeesCount ?? count($unpaidFees)) ?>)
+                    </small>
+                    <a href="<?= View::url('/parent/fees/breakdown?child_id=' . (int)$activeChild['id']) ?>" class="small fw-semibold text-decoration-none" style="color: var(--eis-primary); font-size: 0.76rem;">
+                        View All &rarr;
+                    </a>
+                </div>
+                <div class="d-flex flex-column gap-2">
+                    <?php foreach ($unpaidFees as $uf): ?>
+                        <div class="p-2 bg-white rounded-3 border d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-2">
+                            <div class="min-w-0">
+                                <div class="fw-semibold text-dark small text-truncate"><?= View::e($uf['fee_name']) ?></div>
+                                <small class="text-muted d-block" style="font-size: 0.72rem;">
+                                    Due: <?= !empty($uf['deadline']) ? View::formatDate($uf['deadline']) : 'End of Term' ?>
+                                </small>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-between gap-2 w-100 w-sm-auto">
+                                <span class="fw-bold text-danger small"><?= Money::format($uf['balance']) ?></span>
+                                <a href="<?= View::url('/parent/fees/pay?child_id=' . (int)$activeChild['id'] . '&obligation_id=' . (int)$uf['id']) ?>" class="btn btn-sm btn-primary-eis py-1 px-2" style="font-size: 0.74rem;">
+                                    Pay Now
+                                </a>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        <?php endif; ?>
+
+        <!-- Action Buttons: Full-Width Stacked on Narrow Phones, Horizontal Row on Larger Screens -->
+        <div class="d-grid gap-2 d-sm-flex flex-wrap">
+            <?php if ($feeBalance > 0): ?>
+                <a href="<?= View::url('/parent/fees/pay?child_id=' . (int)$activeChild['id']) ?>" class="btn btn-primary-green btn-sm flex-sm-fill py-2 fw-semibold text-center d-inline-flex align-items-center justify-content-center">
+                    <i class="fa-solid fa-credit-card me-1"></i> Pay Fees Online
+                </a>
+                <a href="<?= View::url('/parent/fees/report-payment?child_id=' . (int)$activeChild['id']) ?>" class="btn btn-outline-green btn-sm flex-sm-fill py-2 fw-semibold text-center d-inline-flex align-items-center justify-content-center">
+                    <i class="fa-solid fa-cloud-arrow-up me-1"></i> Report Offline Payment
+                </a>
+            <?php endif; ?>
+            <a href="<?= View::url('/parent/fees?child_id=' . (int)$activeChild['id']) ?>" class="btn btn-outline-green btn-sm flex-sm-fill py-2 fw-semibold text-center d-inline-flex align-items-center justify-content-center">
+                <i class="fa-solid fa-receipt me-1"></i> Full Statement &amp; Receipts
+            </a>
+        </div>
+    </div>
+</div>
 
 <!-- Two-Column Section: Attendance Gauge & Academic Summary -->
 <div class="row g-3 g-md-4 mb-3 mb-md-4">

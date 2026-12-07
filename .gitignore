@@ -1,0 +1,9 @@
+.env
+storage/logs/*.log
+storage/sessions/sess_*
+storage/private_uploads/*
+!storage/private_uploads/.gitkeep
+!storage/logs/.gitkeep
+!storage/sessions/.gitkeep
+scratch/
+vendor/

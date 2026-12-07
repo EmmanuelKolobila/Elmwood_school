@@ -19,6 +19,7 @@ use App\Models\Assessment;
 use App\Models\ReportCard;
 use App\Models\Assignment;
 use App\Models\AcademicYear;
+use App\Models\FinanceAccount;
 use App\Models\StudentDropOff;
 use App\Models\PickupRequest;
 use App\Models\PickupPerson;
@@ -102,10 +103,31 @@ class DashboardController
         // 6. Active Assignments & Homework for child's class
         $activeAssignments = Assignment::forClass($classId, true);
 
-        // 7. Current Academic Term
+        // 7. Current Academic Term & Fee Summary
+        $currentYear = null;
         $currentTerm = null;
+        $feeSummary = [
+            'total_due'            => '0.00',
+            'total_confirmed_paid' => '0.00',
+            'outstanding_balance'  => '0.00',
+            'payment_status'       => 'Not Paid',
+            'has_overdue'          => 0,
+            'next_due_date'        => null,
+        ];
+        $feeObligations = [];
         try {
+            $currentYear = AcademicYear::getCurrentYear();
             $currentTerm = AcademicYear::getCurrentTerm();
+            $yearId = $currentYear ? (int)$currentYear['id'] : 1;
+            $termId = $currentTerm ? (int)$currentTerm['id'] : 1;
+            $feeDetail = FinanceAccount::getStudentAccountDetail($studentId, $yearId, $termId);
+            if (!empty($feeDetail['summary'])) {
+                $feeSummary = $feeDetail['summary'];
+            }
+            $feeObligations = array_values(array_filter(
+                $feeDetail['obligations'] ?? [],
+                fn($o) => (float)($o['balance'] ?? 0) > 0
+            ));
         } catch (\Throwable $e) {}
 
         // 8. Daily Movement Time Windows:
@@ -143,7 +165,11 @@ class DashboardController
             'recentResults'        => array_slice($recentResults, 0, 5),
             'publishedReportCards' => $publishedReportCards,
             'activeAssignments'    => array_slice($activeAssignments, 0, 4),
+            'currentYear'          => $currentYear,
             'currentTerm'          => $currentTerm,
+            'feeSummary'           => $feeSummary,
+            'unpaidFees'           => array_slice($feeObligations, 0, 3),
+            'unpaidFeesCount'      => count($feeObligations),
             'today'                => $today,
             'currentTime'          => date('h:i A'),
             'currentTime24'        => $currentTime24,

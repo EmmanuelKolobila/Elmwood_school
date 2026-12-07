@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\Parent;
 
+use App\Helpers\AcademicPdfGenerator;
 use App\Helpers\Auth;
 use App\Helpers\Database;
 use App\Helpers\Router;
@@ -18,6 +19,7 @@ use App\Models\ParentModel;
 use App\Models\Attendance;
 use App\Models\Assessment;
 use App\Models\ReportCard;
+use App\Models\ReportCardSetting;
 use App\Models\Assignment;
 use App\Models\LearningMaterial;
 use App\Models\AcademicYear;
@@ -26,7 +28,7 @@ use App\Models\GradingScale;
 class AcademicController
 {
     /**
-     * Helper to retrieve authenticated parent and active child
+     * Helper to retrieve authenticated parent and active child (enforces parent-child ownership)
      */
     private function getActiveChildContext(): ?array
     {
@@ -37,7 +39,8 @@ class AcademicController
             return null;
         }
 
-        $activeChildId = isset($_GET['child_id']) ? (int)$_GET['child_id'] : (int)Session::get('parent_active_child_id', 0);
+        $requestedId = isset($_GET['child_id']) ? (int)$_GET['child_id'] : 0;
+        $activeChildId = $requestedId > 0 ? $requestedId : (int)Session::get('parent_active_child_id', 0);
         $activeChild = null;
 
         foreach ($parent['children'] as $c) {
@@ -47,8 +50,16 @@ class AcademicController
             }
         }
 
+        if ($requestedId > 0 && !$activeChild) {
+            Session::setFlash('danger', 'Unauthorized access: You can only view academic records for your own children.');
+            Router::redirect(View::url('/parent/dashboard'));
+            exit;
+        }
+
         if (!$activeChild) {
             $activeChild = $parent['children'][0];
+            Session::set('parent_active_child_id', $activeChild['id']);
+        } else {
             Session::set('parent_active_child_id', $activeChild['id']);
         }
 
@@ -111,7 +122,7 @@ class AcademicController
     }
 
     /**
-     * Official Term Report Card Viewer
+     * Official Term Report Card Viewer (Academic Reports)
      */
     public function reportCard(): void
     {
@@ -128,24 +139,57 @@ class AcademicController
         $activeReportCard = null;
 
         if ($selectedCardId > 0) {
-            // Find report card and ensure it belongs to this student and is approved & published
             $card = ReportCard::find($selectedCardId);
             if ($card && (int)$card['student_id'] === $studentId && (int)$card['is_approved'] === 1 && (int)$card['is_published'] === 1) {
                 $activeReportCard = $card;
+            } elseif (isset($_GET['card_id'])) {
+                Session::setFlash('danger', 'Unauthorized or unpublished report card.');
             }
         }
 
-        $gradingScales = GradingScale::all();
+        $gradingScales = ($activeReportCard && !empty($activeReportCard['grading_snapshot_list']))
+            ? $activeReportCard['grading_snapshot_list']
+            : GradingScale::all();
+        $settings = ($activeReportCard && !empty($activeReportCard['template']))
+            ? $activeReportCard['template']
+            : ReportCardSetting::get();
 
         View::render('parent.academics.report_card', [
-            'title'            => 'Official Term Report Cards | ' . $ctx['activeChild']['first_name'],
+            'title'            => 'Academic Reports | ' . $ctx['activeChild']['first_name'],
             'user'             => $ctx['user'],
             'parent'           => $ctx['parent'],
+            'children'         => $ctx['children'],
             'activeChild'      => $ctx['activeChild'],
             'publishedCards'   => $publishedCards,
             'activeReportCard' => $activeReportCard,
             'gradingScales'    => $gradingScales,
+            'settings'         => $settings,
         ], 'parent');
+    }
+
+    /**
+     * Download Official Published Report Card PDF (Strictly enforces linked parent ownership & published status)
+     */
+    public function downloadPdf(string $id): void
+    {
+        $ctx = $this->getActiveChildContext();
+        if (!$ctx) {
+            Router::redirect(View::url('/parent/dashboard'));
+            return;
+        }
+
+        $cardId = (int)$id;
+        $card = ReportCard::find($cardId);
+        $linkedIds = array_map(fn($ch) => (int)$ch['id'], $ctx['children']);
+
+        if (!$card || !in_array((int)$card['student_id'], $linkedIds, true) || (int)$card['is_approved'] !== 1 || (int)$card['is_published'] !== 1) {
+            Session::setFlash('danger', 'Unauthorized: You may only download published report cards for your linked children.');
+            Router::redirect(View::url('/parent/academic-reports'));
+            return;
+        }
+
+        $fname = 'Elmwood_Report_' . preg_replace('/[^A-Za-z0-9_-]/', '_', $card['student_code'] . '_' . $card['term_name']) . '.pdf';
+        AcademicPdfGenerator::streamReportCardsPdf([$card], $fname);
     }
 
     /**

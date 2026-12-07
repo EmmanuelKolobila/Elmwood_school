@@ -127,9 +127,9 @@ class View
     }
 
     /**
-     * Check if current URI matches a pattern for active menu highlighting
+     * Get normalized current request path (stripped of base URL and /public)
      */
-    public static function isActive(string $uriPattern): bool
+    public static function currentPath(): string
     {
         $currentUri = $_SERVER['REQUEST_URI'] ?? '/';
         $path = (string)(parse_url($currentUri, PHP_URL_PATH) ?? '/');
@@ -145,7 +145,23 @@ class View
             $path = '/';
         }
 
-        $path = '/' . trim($path, '/');
+        return '/' . trim($path, '/');
+    }
+
+    /**
+     * Check if current URI matches a pattern exactly
+     */
+    public static function isExact(string $uriPattern): bool
+    {
+        return strcasecmp(self::currentPath(), '/' . trim($uriPattern, '/')) === 0;
+    }
+
+    /**
+     * Check if current URI matches a pattern (exact or prefix) for active menu highlighting
+     */
+    public static function isActive(string $uriPattern): bool
+    {
+        $path = self::currentPath();
         $uriPattern = '/' . trim($uriPattern, '/');
 
         if ($uriPattern === '/') {

@@ -1,126 +1,122 @@
 <?php
+use App\Helpers\Money;
 use App\Helpers\View;
 ?>
-<div class="row align-items-center mb-4 d-print-none">
-    <div class="col-md-7">
-        <h2 class="h4 fw-bold mb-1" style="color: var(--eis-primary);">
-            <i class="fa-solid fa-receipt me-2"></i>Official Payment Receipt
-        </h2>
-        <p class="text-muted small mb-0">Receipt No: <strong><?= View::e($payment['receipt_number']) ?></strong></p>
+<div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center mb-3 mb-md-4 gap-2 d-print-none">
+    <div>
+        <h3 class="h5 h4-md fw-bold mb-1" style="color: var(--eis-primary);"><i class="fa-solid fa-receipt me-2"></i>Official Payment Receipt</h3>
+        <small class="text-muted text-break">Receipt No: <strong><?= View::e($tx['receipt_number'] ?: $tx['transaction_ref']) ?></strong></small>
     </div>
-    <div class="col-md-5 text-md-end mt-3 mt-md-0 d-flex gap-2 justify-content-md-end">
-        <button onclick="window.print()" class="btn btn-primary-eis shadow-sm">
-            <i class="fa-solid fa-print me-1"></i> Print / Save PDF
-        </button>
-        <a href="<?= View::url('/parent/fees?child_id=' . $activeChild['id']) ?>" class="btn btn-light border">
-            <i class="fa-solid fa-arrow-left me-1"></i> Fee Statement
-        </a>
+    <div class="d-flex flex-column flex-sm-row gap-2 w-100 w-sm-auto">
+        <button onclick="window.print()" class="btn btn-primary-green btn-sm flex-fill"><i class="fa-solid fa-print me-1"></i> Print / PDF</button>
+        <a href="<?= View::url('/parent/fees/history?child_id=' . (int)$tx['student_id']) ?>" class="btn btn-light border btn-sm flex-fill">Payment History</a>
     </div>
 </div>
 
-<!-- Receipt Document Container -->
-<div class="card border-0 shadow rounded-4 bg-white p-4 p-md-5 mx-auto" style="max-width: 840px; border: 2px solid var(--eis-primary) !important;">
-    <!-- School Header -->
-    <div class="text-center pb-3 mb-4 border-bottom" style="border-bottom: 2px double var(--eis-primary) !important;">
-        <div class="d-flex align-items-center justify-content-center gap-3 mb-2">
-            <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--eis-primary); color: white; display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
-                <i class="fa-solid fa-school"></i>
-            </div>
+<div class="card-modern p-3 p-md-5 mx-auto" style="max-width: 820px; border: 2px solid var(--eis-primary);">
+    <div class="text-center pb-3 mb-3 mb-md-4 border-bottom" style="border-bottom: 2px double var(--eis-primary) !important;">
+        <h3 class="h5 h3-md fw-bold mb-1" style="color: var(--eis-primary); letter-spacing: 0.04em;">ELMWOOD INTERNATIONAL SCHOOL</h3>
+        <div class="text-muted small">Finance &amp; Accounts Office &bull; Official Fee Payment Receipt</div>
+    </div>
+
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center p-3 mb-3 mb-md-4 rounded-3 text-white gap-2" style="background: var(--eis-primary);">
+        <div class="min-w-0">
+            <small class="d-block opacity-75 text-uppercase">Official Receipt</small>
+            <h4 class="h5 h4-md fw-bold mb-0 text-white text-break"><?= View::e($tx['receipt_number'] ?: $tx['transaction_ref']) ?></h4>
+        </div>
+        <div class="text-start text-sm-end flex-shrink-0">
+            <small class="d-block opacity-75 text-uppercase">Payment Date</small>
+            <div class="fw-bold"><?= View::formatDate($tx['payment_date']) ?></div>
+        </div>
+    </div>
+
+    <!-- Mobile Metadata Grid (hidden on desktop/print) -->
+    <div class="d-md-none d-print-none p-3 rounded-3 border mb-3 small" style="background: #fafaea;">
+        <div class="row g-2">
+            <div class="col-6"><span class="text-muted d-block" style="font-size: 0.7rem;">STUDENT NAME</span><strong><?= View::e($tx['first_name'] . ' ' . $tx['last_name']) ?></strong></div>
+            <div class="col-6"><span class="text-muted d-block" style="font-size: 0.7rem;">STUDENT ID</span><strong class="font-monospace"><?= View::e($tx['student_code']) ?></strong></div>
+            <div class="col-6"><span class="text-muted d-block" style="font-size: 0.7rem;">CLASS</span><strong><?= View::e($tx['class_name']) ?> (<?= View::e($tx['class_nickname']) ?>)</strong></div>
+            <div class="col-6"><span class="text-muted d-block" style="font-size: 0.7rem;">PERIOD</span><strong><?= View::e($tx['year_name'] . ' • ' . $tx['term_name']) ?></strong></div>
+            <div class="col-8"><span class="text-muted d-block" style="font-size: 0.7rem;">TRANSACTION REF</span><strong class="font-monospace text-break"><?= View::e($tx['transaction_ref']) ?></strong></div>
+            <div class="col-4"><span class="text-muted d-block" style="font-size: 0.7rem;">STATUS</span><span class="badge bg-success"><?= View::e($tx['verification_status']) ?></span></div>
+        </div>
+    </div>
+
+    <!-- Desktop & Print Metadata Table -->
+    <table class="table table-bordered mb-4 d-none d-md-table d-print-table" style="background: #fafaea; font-size: 0.9rem;">
+        <tr>
+            <th style="width: 22%; color: var(--eis-primary);">Student Name</th>
+            <td style="width: 28%;"><?= View::e($tx['first_name'] . ' ' . $tx['last_name']) ?></td>
+            <th style="width: 22%; color: var(--eis-primary);">Student ID</th>
+            <td style="width: 28%;" class="font-monospace"><?= View::e($tx['student_code']) ?></td>
+        </tr>
+        <tr>
+            <th style="color: var(--eis-primary);">Class</th>
+            <td><?= View::e($tx['class_name']) ?> (<?= View::e($tx['class_nickname']) ?>)</td>
+            <th style="color: var(--eis-primary);">Academic Period</th>
+            <td><?= View::e($tx['year_name'] . ' &bull; ' . $tx['term_name']) ?></td>
+        </tr>
+        <tr>
+            <th style="color: var(--eis-primary);">Transaction Ref</th>
+            <td class="font-monospace small"><?= View::e($tx['transaction_ref']) ?></td>
+            <th style="color: var(--eis-primary);">Verification Status</th>
+            <td><span class="badge bg-success"><?= View::e($tx['verification_status']) ?></span></td>
+        </tr>
+    </table>
+
+    <!-- Mobile Fee Breakdown Card -->
+    <div class="d-md-none d-print-none p-3 rounded-3 border mb-3 bg-white">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2 pb-2 border-bottom">
             <div>
-                <h3 class="fw-bold mb-0" style="color: var(--eis-primary); font-family: serif; letter-spacing: 0.05em;">ELMWOOD INTERNATIONAL SCHOOL</h3>
+                <div class="fw-bold text-dark"><?= View::e($tx['fee_name'] ?? 'School Fee') ?></div>
+                <small class="text-muted"><?= View::e($tx['fee_code'] ?? '') ?></small>
             </div>
+            <div class="fw-bold fs-5 text-success flex-shrink-0"><?= Money::format($tx['amount']) ?></div>
         </div>
-        <div class="text-muted fst-italic small mb-1">"Excellence in Education, Integrity in Character"</div>
-        <small class="text-muted">Plot 12, Education Ridge, Kampala &bull; Accounts Office &bull; accounts@elmwoodschool.ac &bull; +256 700 123 456</small>
-    </div>
-
-    <!-- Receipt Title & Number Banner -->
-    <div class="d-flex justify-content-between align-items-center p-3 mb-4 rounded-3 text-white" style="background: var(--eis-primary);">
-        <div>
-            <span class="d-block small text-uppercase" style="letter-spacing: 0.08em; opacity: 0.9;">OFFICIAL PAYMENT RECEIPT</span>
-            <h4 class="fw-bold mb-0 text-white"><?= View::e($payment['receipt_number']) ?></h4>
-        </div>
-        <div class="text-end">
-            <span class="d-block small opacity-90">DATE PAID</span>
-            <span class="fw-bold"><?= date('d F Y', strtotime($payment['payment_date'])) ?></span>
+        <div class="small text-muted">
+            Method: <strong class="text-dark"><?= View::e($tx['payment_method']) ?></strong>
+            <?= !empty($tx['payment_channel']) ? ' (' . View::e($tx['payment_channel']) . ')' : '' ?>
         </div>
     </div>
 
-    <!-- Student Metadata Grid -->
-    <div class="table-responsive mb-4">
-        <table class="table table-bordered mb-0" style="background: #fafaea; font-size: 0.88rem;">
+    <!-- Desktop & Print Fee Table -->
+    <table class="table table-bordered align-middle mb-4 d-none d-md-table d-print-table">
+        <thead class="table-light">
+            <tr><th>Fee Paid</th><th>Payment Method</th><th class="text-end">Amount Paid</th></tr>
+        </thead>
+        <tbody>
             <tr>
-                <td class="fw-bold" style="color: var(--eis-primary); width: 20%;">Student Name:</td>
-                <td class="fw-semibold text-dark" style="width: 30%;"><?= View::e($payment['first_name'] . ' ' . $payment['last_name']) ?></td>
-                <td class="fw-bold" style="color: var(--eis-primary); width: 20%;">Student ID:</td>
-                <td class="fw-semibold text-dark" style="width: 30%;"><?= View::e($payment['student_code']) ?></td>
+                <td>
+                    <div class="fw-bold"><?= View::e($tx['fee_name'] ?? 'School Fee') ?></div>
+                    <small class="text-muted"><?= View::e($tx['fee_code'] ?? '') ?></small>
+                </td>
+                <td>
+                    <div><?= View::e($tx['payment_method']) ?></div>
+                    <small class="text-muted"><?= View::e($tx['payment_channel'] ?? '') ?></small>
+                </td>
+                <td class="text-end fw-bold fs-5 text-success"><?= Money::format($tx['amount']) ?></td>
             </tr>
-            <tr>
-                <td class="fw-bold" style="color: var(--eis-primary);">Class & Section:</td>
-                <td class="text-dark"><?= View::e($payment['class_name']) ?> (<?= View::e($payment['class_nickname'] ?: 'Class') ?>)</td>
-                <td class="fw-bold" style="color: var(--eis-primary);">Department:</td>
-                <td class="text-dark"><?= View::e($payment['department_name']) ?></td>
-            </tr>
-        </table>
-    </div>
+        </tbody>
+    </table>
 
-    <!-- Payment Particulars -->
-    <div class="table-responsive mb-4">
-        <table class="table table-bordered align-middle mb-0" style="font-size: 0.9rem;">
-            <thead class="table-light">
-                <tr style="font-size: 0.8rem; text-transform: uppercase;">
-                    <th style="width: 50%;">Payment Particulars</th>
-                    <th style="width: 25%;">Method & Ref</th>
-                    <th class="text-end pe-3" style="width: 25%;">Amount Paid</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr>
-                    <td>
-                        <div class="fw-bold text-dark"><?= View::e($payment['notice_title']) ?></div>
-                        <small class="text-muted">Notice Ref: <?= View::e($payment['notice_number']) ?></small>
-                    </td>
-                    <td>
-                        <div class="fw-semibold text-dark"><?= View::e($payment['payment_method_note']) ?></div>
-                        <small class="text-muted">Ref: <?= View::e($payment['reference_number']) ?></small>
-                    </td>
-                    <td class="text-end pe-3">
-                        <h5 class="fw-bold text-success mb-0">GHA <?= number_format((float)$payment['amount_paid']) ?></h5>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
-    </div>
-
-    <!-- Balance Status -->
-    <div class="row g-2 text-center p-3 rounded-3 mb-4" style="background: #ffffff; border: 1.5px solid var(--eis-primary);">
-        <div class="col-4">
-            <span class="text-muted d-block small fw-bold">TOTAL BILLED</span>
-            <h5 class="fw-bold mb-0 text-dark">GHA <?= number_format((float)$payment['total_due']) ?></h5>
+    <?php if (isset($tx['assigned_amount'])): ?>
+    <div class="row g-2 text-center p-2 p-sm-3 rounded-3 mb-3 mb-md-4" style="border: 1.5px solid var(--eis-primary);">
+        <div class="col-4" style="min-width: 0; word-break: break-word;">
+            <small class="text-muted fw-bold d-block" style="font-size: clamp(0.6rem, 2.2vw, 0.75rem);">FEE AMOUNT</small>
+            <div class="fw-bold mb-0 text-dark" style="font-size: clamp(0.82rem, 3.2vw, 1.15rem);"><?= Money::format($tx['assigned_amount']) ?></div>
         </div>
-        <div class="col-4">
-            <span class="text-success d-block small fw-bold">PAID TO DATE</span>
-            <h5 class="fw-bold mb-0 text-success">GHA <?= number_format((float)$payment['total_student_paid']) ?></h5>
+        <div class="col-4" style="min-width: 0; word-break: break-word;">
+            <small class="text-success fw-bold d-block" style="font-size: clamp(0.6rem, 2.2vw, 0.75rem);">TOTAL PAID</small>
+            <div class="fw-bold mb-0 text-success" style="font-size: clamp(0.82rem, 3.2vw, 1.15rem);"><?= Money::format($tx['obligation_paid_amount']) ?></div>
         </div>
-        <div class="col-4">
-            <span class="text-danger d-block small fw-bold">OUTSTANDING BALANCE</span>
-            <h5 class="fw-bold mb-0 text-danger">GHA <?= number_format((float)$payment['remaining_balance']) ?></h5>
+        <div class="col-4" style="min-width: 0; word-break: break-word;">
+            <small class="text-danger fw-bold d-block" style="font-size: clamp(0.6rem, 2.2vw, 0.75rem);">BALANCE</small>
+            <div class="fw-bold mb-0 text-danger" style="font-size: clamp(0.82rem, 3.2vw, 1.15rem);"><?= Money::format($tx['obligation_balance']) ?></div>
         </div>
     </div>
+    <?php endif; ?>
 
-    <!-- Official Stamp & Cashier Signature -->
-    <div class="row pt-4 mt-3">
-        <div class="col-6 text-center">
-            <div style="border-top: 1px dashed #9ca3af; padding-top: 8px; width: 75%; margin: 0 auto; font-size: 0.85rem; color: #4b5563;">
-                <strong><?= View::e($payment['recorded_by_first'] . ' ' . $payment['recorded_by_last']) ?></strong><br>
-                <span>Accounts Cashier</span>
-            </div>
-        </div>
-        <div class="col-6 text-center">
-            <div style="border-top: 1px dashed #9ca3af; padding-top: 8px; width: 75%; margin: 0 auto; font-size: 0.85rem; color: #4b5563;">
-                <strong>School Bursar / Finance</strong><br>
-                <span>Official Accounts Stamp</span>
-            </div>
-        </div>
+    <div class="text-center small text-muted pt-3 border-top">
+        Thank you for your payment. Verified by Elmwood International School Finance Department.
     </div>
 </div>

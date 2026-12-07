@@ -1,210 +1,171 @@
 <?php
+use App\Helpers\Money;
 use App\Helpers\View;
+
+$st = $detail['student'];
+$sum = $detail['summary'];
+$totalDue = (float)($sum['total_due'] ?? 0);
+$totalPaid = (float)($sum['total_confirmed_paid'] ?? 0);
+$pct = $totalDue > 0 ? min(100, round(($totalPaid / $totalDue) * 100, 1)) : 100;
 ?>
-<div class="row align-items-center mb-4">
-    <div class="col-md-7">
-        <h2 class="h4 fw-bold mb-1" style="color: var(--eis-primary);">
-            <i class="fa-solid fa-file-invoice-dollar me-2"></i>Fee Statement & Invoices
-        </h2>
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-3 gap-2 gap-md-3">
+    <div class="min-w-0">
+        <h3 class="h5 h4-md fw-bold mb-1" style="color: var(--eis-primary);">
+            <i class="fa-solid fa-wallet me-2"></i>Fees &amp; Payments Overview
+        </h3>
         <p class="text-muted small mb-0">
-            Student: <strong><?= View::e($activeChild['first_name'] . ' ' . $activeChild['last_name']) ?></strong> &bull; 
-            Class: <strong><?= View::e($activeChild['class_name']) ?> (<?= View::e($activeChild['class_nickname'] ?: 'Class') ?>)</strong> &bull; 
-            ID: <span class="badge bg-light text-dark border"><?= View::e($activeChild['student_id']) ?></span>
+            <strong><?= View::e($st['first_name'] . ' ' . $st['last_name']) ?></strong> &bull;
+            <?= View::e($st['student_id']) ?> &bull;
+            <?= View::e($st['class_name']) ?> (<?= View::e($st['class_nickname']) ?>)
+            <span class="d-none d-sm-inline"> &bull; <?= View::e($st['department_name']) ?></span>
         </p>
     </div>
-    <div class="col-md-5 text-md-end mt-3 mt-md-0">
-        <a href="<?= View::url('/parent/dashboard?child_id=' . $activeChild['id']) ?>" class="btn btn-light border">
-            <i class="fa-solid fa-arrow-left me-1"></i> Dashboard
+    <div class="d-flex flex-column flex-sm-row gap-2 w-100 w-md-auto">
+        <a href="<?= View::url('/parent/fees/pay?child_id=' . (int)$st['id']) ?>" class="btn btn-primary-green btn-sm flex-fill text-nowrap">
+            <i class="fa-solid fa-credit-card me-1"></i> Pay Online
+        </a>
+        <a href="<?= View::url('/parent/fees/report-payment?child_id=' . (int)$st['id']) ?>" class="btn btn-outline-green btn-sm flex-fill text-nowrap">
+            <i class="fa-solid fa-cloud-arrow-up me-1"></i> Report Payment
         </a>
     </div>
 </div>
 
-<!-- Account Balance Cards -->
-<div class="row g-3 mb-4">
-    <div class="col-6 col-lg-4">
-        <div class="card border-0 shadow-sm rounded-4 p-3 bg-white text-center h-100">
-            <span class="text-muted small fw-semibold d-block">Total Invoiced</span>
-            <h4 class="fw-bold mb-0 text-dark">GHA <?= number_format($summary['total_billed']) ?></h4>
+<?php View::component('parent_fees_nav', ['activeChild' => $activeChild]); ?>
+
+<?php if (count($children) > 1): ?>
+<!-- Multi-Child Summary Cards -->
+<div class="row g-2 mb-4">
+    <?php foreach ($children as $ch): ?>
+        <?php $cs = $childrenSummaries[(int)$ch['id']] ?? []; ?>
+        <div class="col-12 col-sm-6 col-md-4">
+            <a href="<?= View::url('/parent/fees?child_id=' . (int)$ch['id']) ?>"
+               class="card-modern p-3 d-block text-decoration-none <?= (int)$ch['id'] === (int)$st['id'] ? 'border-success' : '' ?>"
+               style="<?= (int)$ch['id'] === (int)$st['id'] ? 'border: 2px solid var(--eis-primary) !important;' : '' ?>">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="fw-bold text-dark"><?= View::e($ch['first_name'] . ' ' . $ch['last_name']) ?></div>
+                        <small class="text-muted"><?= View::e($ch['class_name']) ?></small>
+                    </div>
+                    <?php View::component('finance_status_badge', ['status' => $cs['payment_status'] ?? 'Not Paid']); ?>
+                </div>
+                <div class="mt-2 small text-muted">Outstanding: <strong class="text-danger"><?= Money::format($cs['outstanding_balance'] ?? 0) ?></strong></div>
+            </a>
+        </div>
+    <?php endforeach; ?>
+</div>
+<?php endif; ?>
+
+<!-- Active Child Financial Summary -->
+<div class="card-modern p-3 p-md-4 mb-3 mb-md-4">
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 mb-3">
+        <div class="min-w-0">
+            <span class="badge-brand small"><?= View::e($currentYear['name'] ?? '') ?> &bull; <?= View::e($currentTerm['name'] ?? '') ?></span>
+            <h5 class="fw-bold mt-2 mb-0 fs-6 fs-md-5"><?= View::e($st['first_name'] . ' ' . $st['last_name']) ?> &mdash; Account Summary</h5>
+        </div>
+        <div class="text-start text-sm-end d-flex flex-wrap gap-1 align-items-center">
+            <?php View::component('finance_status_badge', ['status' => $sum['payment_status'] ?? 'Not Paid']); ?>
+            <?php if (!empty($sum['has_overdue']) && (float)($sum['outstanding_balance'] ?? 0) > 0): ?>
+                <span class="badge bg-danger rounded-pill">Overdue</span>
+            <?php endif; ?>
         </div>
     </div>
-    <div class="col-6 col-lg-4">
-        <div class="card border-0 shadow-sm rounded-4 p-3 bg-white text-center h-100">
-            <span class="text-muted small fw-semibold d-block">Total Paid</span>
-            <h4 class="fw-bold mb-0 text-success">GHA <?= number_format($summary['total_paid']) ?></h4>
+
+    <!-- Payment Progress Bar -->
+    <div class="mb-3 mb-md-4">
+        <div class="d-flex justify-content-between small mb-1">
+            <span class="fw-semibold text-muted">Payment Progress</span>
+            <span class="fw-bold" style="color: var(--eis-primary);"><?= $pct ?>% Paid</span>
+        </div>
+        <div class="progress rounded-pill" style="height: 11px;">
+            <div class="progress-bar" role="progressbar" style="width: <?= $pct ?>%; background-color: var(--eis-primary);"></div>
         </div>
     </div>
-    <div class="col-12 col-lg-4">
-        <div class="card border-0 shadow-sm rounded-4 p-3 text-center h-100 <?= $summary['total_balance'] > 0 ? 'bg-danger-subtle border border-danger-subtle' : 'bg-white' ?>">
-            <span class="text-muted small fw-semibold d-block">Outstanding Balance</span>
-            <h4 class="fw-bold mb-0 <?= $summary['total_balance'] > 0 ? 'text-danger' : 'text-success' ?>">
-                GHA <?= number_format($summary['total_balance']) ?>
-            </h4>
+
+    <div class="row g-2 g-md-3 text-center">
+        <div class="col-6 col-md-3">
+            <div class="p-2 p-sm-3 rounded-3 bg-light border h-100" style="min-width: 0; word-break: break-word;">
+                <small class="text-muted d-block fw-semibold" style="font-size: clamp(0.66rem, 2.5vw, 0.78rem);">Total Assigned</small>
+                <div class="fw-bold mb-0 mt-1 text-dark" style="font-size: clamp(0.88rem, 3.6vw, 1.15rem);"><?= Money::format($sum['total_due'] ?? 0) ?></div>
+                <small class="text-muted d-block mt-1" style="font-size: 0.68rem; line-height: 1.3;">
+                    Acad: <?= Money::format($sum['total_academic_due'] ?? 0) ?><br>
+                    Add'l: <?= Money::format($sum['total_additional_due'] ?? 0) ?>
+                </small>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-2 p-sm-3 rounded-3 bg-light border h-100" style="min-width: 0; word-break: break-word;">
+                <small class="text-muted d-block fw-semibold" style="font-size: clamp(0.66rem, 2.5vw, 0.78rem);">Confirmed Paid</small>
+                <div class="fw-bold mb-0 mt-1 text-success" style="font-size: clamp(0.88rem, 3.6vw, 1.15rem);"><?= Money::format($sum['total_confirmed_paid'] ?? 0) ?></div>
+                <small class="text-muted d-block mt-1" style="font-size: 0.68rem;">Verified &amp; credited</small>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-2 p-sm-3 rounded-3 border h-100 <?= (float)($sum['outstanding_balance'] ?? 0) > 0 ? 'bg-danger-subtle border-danger-subtle' : 'bg-light' ?>" style="min-width: 0; word-break: break-word;">
+                <small class="text-muted d-block fw-semibold" style="font-size: clamp(0.66rem, 2.5vw, 0.78rem);">Balance Due</small>
+                <div class="fw-bold mb-0 mt-1 <?= (float)($sum['outstanding_balance'] ?? 0) > 0 ? 'text-danger' : 'text-success' ?>" style="font-size: clamp(0.88rem, 3.6vw, 1.15rem);">
+                    <?= Money::format($sum['outstanding_balance'] ?? 0) ?>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-2 p-sm-3 rounded-3 bg-light border h-100" style="min-width: 0; word-break: break-word;">
+                <small class="text-muted d-block fw-semibold" style="font-size: clamp(0.66rem, 2.5vw, 0.78rem);">Next Deadline</small>
+                <div class="fw-bold mb-0 mt-1 text-dark" style="font-size: clamp(0.82rem, 3.2vw, 1rem);">
+                    <?= !empty($sum['next_due_date']) ? View::formatDate($sum['next_due_date']) : 'All Cleared' ?>
+                </div>
+            </div>
         </div>
     </div>
 </div>
 
-<!-- Official Bank Account & Payment Instructions Box -->
-<div class="card border-0 shadow-sm rounded-4 bg-white p-4 mb-4" style="border-left: 4px solid var(--eis-primary) !important;">
-    <div class="d-flex align-items-center gap-2 mb-2">
-        <div style="width: 32px; height: 32px; border-radius: 8px; background: var(--eis-primary-subtle); color: var(--eis-primary); display: flex; align-items: center; justify-content: center;">
-            <i class="fa-solid fa-building-columns"></i>
-        </div>
-        <h5 class="fw-bold mb-0" style="color: var(--eis-primary);">Official School Bank Payment Details</h5>
-    </div>
-    <p class="text-muted small mb-3">
-        School fees are payable via bank deposit, electronic wire transfer, or direct payment at the campus bursar's desk. Once paid, the school bursar verifies and updates your balance within 24 hours.
-    </p>
-    <div class="row g-3 p-3 rounded-3 bg-light border">
-        <div class="col-sm-6 col-md-3">
-            <small class="text-muted d-block fw-semibold" style="font-size: 0.72rem;">BANK NAME</small>
-            <span class="fw-bold text-dark">Standard Chartered Bank</span>
-        </div>
-        <div class="col-sm-6 col-md-3">
-            <small class="text-muted d-block fw-semibold" style="font-size: 0.72rem;">ACCOUNT NAME</small>
-            <span class="fw-bold text-dark">Elmwood International School</span>
-        </div>
-        <div class="col-sm-6 col-md-3">
-            <small class="text-muted d-block fw-semibold" style="font-size: 0.72rem;">ACCOUNT NUMBER</small>
-            <span class="fw-bold text-success font-monospace fs-6">0100 2345 6789 00</span>
-        </div>
-        <div class="col-sm-6 col-md-3">
-            <small class="text-muted d-block fw-semibold" style="font-size: 0.72rem;">PAYMENT REFERENCE</small>
-            <span class="fw-bold text-primary font-monospace"><?= View::e($activeChild['student_id']) ?> - <?= View::e($activeChild['first_name']) ?></span>
-        </div>
-    </div>
-</div>
-
-<!-- Section 1: Term Fee Notices -->
-<div class="card border-0 shadow-sm rounded-4 bg-white overflow-hidden mb-4">
-    <div class="card-header bg-white border-0 py-3 px-4 d-flex justify-content-between align-items-center">
-        <div>
-            <h5 class="fw-bold mb-0" style="color: var(--eis-primary);">
-                <i class="fa-solid fa-file-invoice me-2"></i>Term Billing Notices & Dues
-            </h5>
-            <small class="text-muted">Issued by Elmwood Finance Department</small>
-        </div>
-    </div>
-    <div class="card-body p-0">
-        <?php if (empty($feeRecords)): ?>
-            <div class="text-center py-5">
-                <i class="fa-solid fa-receipt text-muted fa-3x mb-3"></i>
-                <p class="text-muted mb-0">No fee notices issued for <?= View::e($activeChild['first_name']) ?> at this time.</p>
+<!-- Quick Breakdown Preview -->
+<div class="row g-3">
+    <div class="col-md-6">
+        <div class="card-modern p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
+                <h6 class="fw-bold mb-0" style="color: var(--eis-primary);">Academic Fees (<?= count($detail['academic_fees']) ?>)</h6>
+                <a href="<?= View::url('/parent/fees/breakdown?child_id=' . (int)$st['id']) ?>" class="small text-nowrap">View All &rarr;</a>
             </div>
-        <?php else: ?>
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light" style="font-size: 0.8rem; text-transform: uppercase;">
-                        <tr>
-                            <th class="ps-4">Notice Title & Ref</th>
-                            <th>Term</th>
-                            <th>Total Due</th>
-                            <th>Paid to Date</th>
-                            <th>Outstanding</th>
-                            <th>Due Date</th>
-                            <th class="pe-4 text-end">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($feeRecords as $fr): ?>
-                            <tr>
-                                <td class="ps-4">
-                                    <div class="fw-bold text-dark"><?= View::e($fr['notice_title']) ?></div>
-                                    <small class="text-muted"><?= View::e($fr['notice_number']) ?></small>
-                                </td>
-                                <td>
-                                    <span class="badge bg-light text-dark border">
-                                        <?= View::e($fr['term_name']) ?>
-                                    </span>
-                                </td>
-                                <td>
-                                    <strong>GHA <?= number_format((float)$fr['total_due']) ?></strong>
-                                </td>
-                                <td>
-                                    <span class="text-success fw-semibold">GHA <?= number_format((float)$fr['paid_amount']) ?></span>
-                                </td>
-                                <td>
-                                    <span class="fw-bold <?= (float)$fr['balance'] > 0 ? 'text-danger' : 'text-success' ?>">
-                                        GHA <?= number_format((float)$fr['balance']) ?>
-                                    </span>
-                                </td>
-                                <td>
-                                    <small class="text-muted"><?= date('d M Y', strtotime($fr['due_date'])) ?></small>
-                                </td>
-                                <td class="pe-4 text-end">
-                                    <span class="badge <?= $fr['status'] === 'Paid' ? 'bg-success-subtle text-success border border-success-subtle' : ($fr['status'] === 'Partially Paid' ? 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle') ?>">
-                                        <?= View::e($fr['status']) ?>
-                                    </span>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-        <?php endif; ?>
-    </div>
-</div>
-
-<!-- Section 2: Payments & Official Receipts -->
-<div class="card border-0 shadow-sm rounded-4 bg-white overflow-hidden mb-4">
-    <div class="card-header bg-white border-0 py-3 px-4 d-flex justify-content-between align-items-center">
-        <div>
-            <h5 class="fw-bold mb-0" style="color: var(--eis-primary);">
-                <i class="fa-solid fa-receipt me-2"></i>Payment History & Receipts
-            </h5>
-            <small class="text-muted">Verified payment records</small>
+            <?php if (empty($detail['academic_fees'])): ?>
+                <p class="text-muted small mb-0">No academic fees assigned yet.</p>
+            <?php else: ?>
+                <?php foreach ($detail['academic_fees'] as $af): ?>
+                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom small gap-2">
+                        <div class="min-w-0">
+                            <div class="fw-semibold text-truncate"><?= View::e($af['fee_name']) ?></div>
+                            <small class="text-muted d-block">Due <?= View::formatDate($af['deadline']) ?></small>
+                        </div>
+                        <div class="text-end flex-shrink-0">
+                            <div class="fw-bold"><?= Money::format($af['balance']) ?></div>
+                            <?php View::component('finance_status_badge', ['status' => $af['status']]); ?>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            <?php endif; ?>
         </div>
-        <span class="badge bg-light text-muted border"><?= count($payments) ?> receipts</span>
     </div>
-    <div class="card-body p-0">
-        <?php if (empty($payments)): ?>
-            <div class="text-center py-5">
-                <i class="fa-solid fa-clock text-muted fa-3x mb-3"></i>
-                <p class="text-muted mb-0">No payment receipts logged yet for this academic year.</p>
+    <div class="col-md-6">
+        <div class="card-modern p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
+                <h6 class="fw-bold mb-0" style="color: var(--eis-primary);">Additional Fees (<?= count($detail['additional_fees']) ?>)</h6>
+                <a href="<?= View::url('/parent/fees/breakdown?child_id=' . (int)$st['id']) ?>" class="small text-nowrap">View All &rarr;</a>
             </div>
-        <?php else: ?>
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light" style="font-size: 0.8rem; text-transform: uppercase;">
-                        <tr>
-                            <th class="ps-4">Receipt Number</th>
-                            <th>Fee Item</th>
-                            <th>Payment Date</th>
-                            <th>Method</th>
-                            <th>Amount Paid</th>
-                            <th class="pe-4 text-end">Official Receipt</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($payments as $p): ?>
-                            <tr>
-                                <td class="ps-4">
-                                    <span class="fw-bold text-dark"><?= View::e($p['receipt_number']) ?></span>
-                                </td>
-                                <td>
-                                    <div class="fw-semibold text-dark"><?= View::e($p['notice_title']) ?></div>
-                                    <small class="text-muted">Ref: <?= View::e($p['reference_number']) ?></small>
-                                </td>
-                                <td>
-                                    <small class="text-muted"><?= date('d M Y', strtotime($p['payment_date'])) ?></small>
-                                </td>
-                                <td>
-                                    <span class="badge bg-light text-dark border">
-                                        <?= View::e($p['payment_method_note']) ?>
-                                    </span>
-                                </td>
-                                <td>
-                                    <strong class="text-success">GHA <?= number_format((float)$p['amount_paid']) ?></strong>
-                                </td>
-                                <td class="pe-4 text-end">
-                                    <a href="<?= View::url('/parent/fees/receipt/' . $p['id']) ?>" target="_blank" class="btn btn-sm btn-primary-eis py-1 px-3" style="font-size: 0.78rem;">
-                                        <i class="fa-solid fa-print me-1"></i> View Receipt
-                                    </a>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-        <?php endif; ?>
+            <?php if (empty($detail['additional_fees'])): ?>
+                <p class="text-muted small mb-0">No additional fees assigned for this child.</p>
+            <?php else: ?>
+                <?php foreach ($detail['additional_fees'] as $adf): ?>
+                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom small gap-2">
+                        <div class="min-w-0">
+                            <div class="fw-semibold text-truncate"><?= View::e($adf['fee_name']) ?></div>
+                            <small class="text-muted d-block text-truncate"><?= View::e($adf['fee_category']) ?></small>
+                        </div>
+                        <div class="text-end flex-shrink-0">
+                            <div class="fw-bold"><?= Money::format($adf['balance']) ?></div>
+                            <?php View::component('finance_status_badge', ['status' => $adf['status']]); ?>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </div>
     </div>
 </div>
